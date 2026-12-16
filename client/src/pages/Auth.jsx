@@ -156,6 +156,11 @@ export function Register() {
         <button type="submit" className="btn btn-primary btn-full btn-lg" disabled={loading}>
           {loading ? "Creating account…" : "Create Account"}
         </button>
+
+        <p style={styles.legal}>
+          By creating an account you agree to our{" "}
+          <Link to="/terms" style={styles.legalLink}>Terms &amp; Conditions</Link>.
+        </p>
       </form>
     </AuthLayout>
   );
@@ -239,4 +244,15 @@ const styles = {
     marginTop: "-0.75rem",
   },
   form: { display: "flex", flexDirection: "column", gap: "1rem" },
+  legal: {
+    fontSize: "0.8rem",
+    color: "#737373",
+    textAlign: "center",
+    lineHeight: 1.5,
+  },
+  legalLink: {
+    color: "#ffffff",
+    textDecoration: "underline",
+    textUnderlineOffset: "2px",
+  },
 };

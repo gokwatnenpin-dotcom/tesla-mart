@@ -17,6 +17,8 @@ export default function Checkout() {
 
   const [address,    setAddress]    = useState(INITIAL);
   const [payment,    setPayment]    = useState("card");
+  const [giftCardCode, setGiftCardCode] = useState("");
+  const [agree,      setAgree]      = useState(false);
   const [errors,     setErrors]     = useState({});
   const [placing,    setPlacing]    = useState(false);
 
@@ -32,6 +34,7 @@ export default function Checkout() {
     if (!address.city.trim())     e.city     = "City is required";
     if (!address.state.trim())    e.state    = "State is required";
     if (!address.zip.trim())      e.zip      = "ZIP code is required";
+    if (!agree)                   e.agree    = "You must agree to the Terms & Conditions";
     return e;
   }
 
@@ -48,7 +51,7 @@ export default function Checkout() {
 
     try {
       setPlacing(true);
-      const { data } = await ordersAPI.place({ address, paymentMethod: payment });
+      const { data } = await ordersAPI.place({ address, paymentMethod: payment, giftCardCode: giftCardCode || undefined });
       await clearCart();
       navigate(`/orders/${data.order.id}`, { state: { newOrder: true } });
       addToast("Order placed successfully!", "success");
@@ -108,6 +111,7 @@ export default function Checkout() {
                 { value: "card",   label: "Credit / Debit Card",  Icon: Icons.CreditCard },
                 { value: "paypal", label: "PayPal",                Icon: Icons.Globe },
                 { value: "crypto", label: "Crypto",                Icon: Icons.Bitcoin },
+                { value: "gift_card", label: "Gift Card",            Icon: Icons.CreditCard },
               ].map((opt) => (
                 <label
                   key={opt.value}
@@ -128,17 +132,47 @@ export default function Checkout() {
             </div>
 
             {payment === "card" && (
-              <div style={{ ...styles.formGrid, marginTop: "1rem" }}>
-                <Field label="Card Number"   name="card_num"   placeholder="1234 5678 9012 3456" span={2} readOnly />
-                <Field label="Expiry"        name="expiry"     placeholder="MM / YY" />
-                <Field label="CVV"           name="cvv"        placeholder="•••" />
-              </div>
+              <p style={styles.demoNote}>
+                <Icons.Alert size={14} style={{ verticalAlign: "middle", marginRight: 6 }} />
+                Card payments are disabled in this demo. No financial details are collected.
+              </p>
             )}
             <p style={styles.demoNote}>
               <Icons.Alert size={14} style={{ verticalAlign: "middle", marginRight: 6 }} />
               This is a demo store — no real payment is processed.
             </p>
+            {payment === "gift_card" && (
+              <input
+                className="form-input"
+                value={giftCardCode}
+                onChange={(event) => setGiftCardCode(event.target.value.toUpperCase())}
+                placeholder="Gift card code"
+                maxLength={80}
+                required
+                aria-label="Gift card code"
+              />
+            )}
           </section>
+
+          <label style={styles.agree}>
+            <input
+              type="checkbox"
+              checked={agree}
+              onChange={(e) => {
+                setAgree(e.target.checked);
+                setErrors((prev) => ({ ...prev, agree: "" }));
+              }}
+              style={styles.radio}
+            />
+            <span>
+              I have read and agree to the{" "}
+              <Link to="/terms" target="_blank" rel="noreferrer" style={styles.termsLink}>
+                Terms &amp; Conditions
+              </Link>
+              .
+            </span>
+          </label>
+          {errors.agree && <p className="form-error">{errors.agree}</p>}
 
           <button
             type="submit"
@@ -163,7 +197,7 @@ export default function Checkout() {
                   <p style={styles.itemName}>{item.name}</p>
                   <p style={styles.itemPrice}>${parseFloat(item.price).toFixed(2)}</p>
                 </div>
-                <p style={styles.itemSubtotal}>${(item.price * item.quantity).toFixed(2)}</p>
+                <p style={styles.itemSubtotal}>${(parseFloat(item.price) * item.quantity).toFixed(2)}</p>
               </li>
             ))}
           </ul>
@@ -190,7 +224,7 @@ export default function Checkout() {
 }
 
 // Small reusable field
-function Field({ label, name, value, onChange, error, type = "text", placeholder, span, readOnly }) {
+function Field({ label, name, value, onChange, error, type = "text", placeholder, span }) {
   return (
     <div className="form-group" style={span === 2 ? { gridColumn: "span 2" } : {}}>
       <label className="form-label">{label}</label>
@@ -201,7 +235,6 @@ function Field({ label, name, value, onChange, error, type = "text", placeholder
         value={value ?? ""}
         onChange={onChange}
         placeholder={placeholder}
-        readOnly={readOnly}
         autoComplete="on"
       />
       {error && <p className="form-error">{error}</p>}
@@ -253,6 +286,21 @@ const styles = {
     marginTop: "0.5rem",
     display: "flex",
     alignItems: "center",
+  },
+  agree: {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: "0.6rem",
+    fontSize: "0.875rem",
+    color: "#a3a3a3",
+    lineHeight: 1.5,
+    cursor: "pointer",
+    padding: "0 0.25rem",
+  },
+  termsLink: {
+    color: "#ffffff",
+    textDecoration: "underline",
+    textUnderlineOffset: "2px",
   },
   summary: {
     background: "#111111",

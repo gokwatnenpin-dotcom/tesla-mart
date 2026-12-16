@@ -20,6 +20,7 @@ CREATE TABLE users (
   name          VARCHAR(120)  NOT NULL,
   email         VARCHAR(255)  NOT NULL UNIQUE,
   password_hash TEXT          NOT NULL,
+  role          VARCHAR(20)   NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'admin')),
   created_at    TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
   updated_at    TIMESTAMPTZ   NOT NULL DEFAULT NOW()
 );
@@ -28,6 +29,11 @@ CREATE TABLE users (
 CREATE TABLE products (
   id             UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   name           VARCHAR(200)   NOT NULL,
+  make           VARCHAR(100)   NOT NULL DEFAULT '',
+  model          VARCHAR(120)   NOT NULL DEFAULT '',
+  year           INT,
+  company        VARCHAR(160)   NOT NULL DEFAULT '',
+  currency       VARCHAR(3)     NOT NULL DEFAULT 'NGN',
   slug           VARCHAR(200)   NOT NULL UNIQUE,
   category       VARCHAR(50)    NOT NULL,
   price          NUMERIC(12,2)  NOT NULL,
@@ -64,7 +70,7 @@ CREATE TABLE cart_items (
 -- ─── Orders ──────────────────────────────────────────────
 CREATE TABLE orders (
   id                 UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  user_id            UUID           NOT NULL REFERENCES users(id) ON DELETE SET NULL,
+  user_id            UUID           NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   subtotal           NUMERIC(12,2)  NOT NULL,
   shipping           NUMERIC(12,2)  NOT NULL DEFAULT 0,
   tax                NUMERIC(12,2)  NOT NULL DEFAULT 0,
@@ -72,6 +78,7 @@ CREATE TABLE orders (
   status             VARCHAR(30)    NOT NULL DEFAULT 'confirmed',
   address            JSONB          NOT NULL,
   payment_method     VARCHAR(30)    NOT NULL DEFAULT 'card',
+  gift_card_code     VARCHAR(80),
   estimated_delivery TIMESTAMPTZ,
   created_at         TIMESTAMPTZ    NOT NULL DEFAULT NOW()
 );

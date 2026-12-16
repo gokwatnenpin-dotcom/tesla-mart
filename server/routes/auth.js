@@ -6,7 +6,7 @@ const requireAuth = require("../middleware/auth");
 
 const sign = (user) =>
   jwt.sign(
-    { id: user.id, name: user.name, email: user.email },
+    { id: user.id, name: user.name, email: user.email, role: user.role || "customer" },
     process.env.JWT_SECRET,
     { expiresIn: process.env.JWT_EXPIRES_IN || "7d" }
   );
@@ -18,20 +18,27 @@ router.post("/register", async (req, res) => {
   if (!name || !email || !password)
     return res.status(400).json({ error: "Name, email and password are required" });
 
-  if (password.length < 6)
+  const cleanName = String(name).trim();
+  const cleanEmail = String(email).toLowerCase().trim();
+
+  if (!cleanName)
+    return res.status(400).json({ error: "Name is required" });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail))
+    return res.status(400).json({ error: "A valid email is required" });
+  if (typeof password !== "string" || password.length < 6)
     return res.status(400).json({ error: "Password must be at least 6 characters" });
 
   try {
-    const existing = await pool.query("SELECT id FROM users WHERE email = $1", [email]);
+    const existing = await pool.query("SELECT id FROM users WHERE email = $1", [cleanEmail]);
     if (existing.rows.length)
       return res.status(409).json({ error: "Email already in use" });
 
     const password_hash = await bcrypt.hash(password, 12);
     const { rows } = await pool.query(
-      `INSERT INTO users (name, email, password_hash)
-       VALUES ($1, $2, $3)
-       RETURNING id, name, email, created_at`,
-      [name.trim(), email.toLowerCase().trim(), password_hash]
+      `INSERT INTO users (name, email, password_hash, role)
+       VALUES ($1, $2, $3, 'customer')
+       RETURNING id, name, email, role, created_at`,
+      [cleanName, cleanEmail, password_hash]
     );
 
     const user  = rows[0];
@@ -40,6 +47,9 @@ router.post("/register", async (req, res) => {
     res.status(201).json({ token, user });
   } catch (err) {
     console.error(err);
+    if (err.code === "23505") {
+      return res.status(409).json({ error: "Email already in use" });
+    }
     res.status(500).json({ error: "Registration failed" });
   }
 });
@@ -50,11 +60,13 @@ router.post("/login", async (req, res) => {
 
   if (!email || !password)
     return res.status(400).json({ error: "Email and password are required" });
+  if (typeof password !== "string")
+    return res.status(400).json({ error: "Invalid credentials" });
 
   try {
     const { rows } = await pool.query(
-      "SELECT id, name, email, password_hash FROM users WHERE email = $1",
-      [email.toLowerCase().trim()]
+      "SELECT id, name, email, role, password_hash FROM users WHERE email = $1",
+      [String(email).toLowerCase().trim()]
     );
 
     const user = rows[0];
@@ -75,9 +87,12 @@ router.post("/login", async (req, res) => {
 
 // GET /api/auth/me
 router.get("/me", requireAuth, async (req, res) => {
+  if (req.user.envAdmin === true && req.user.role === "admin") {
+    return res.json({ user: { id: req.user.id, name: req.user.name, email: req.user.email, role: "admin" } });
+  }
   try {
     const { rows } = await pool.query(
-      "SELECT id, name, email, created_at FROM users WHERE id = $1",
+      "SELECT id, name, email, role, created_at FROM users WHERE id = $1",
       [req.user.id]
     );
     if (!rows.length) return res.status(404).json({ error: "User not found" });

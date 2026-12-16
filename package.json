@@ -3,10 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "workspaces": ["client", "server"],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "concurrently \"npm run dev --workspace=server\" \"npm run dev --workspace=client\"",
     "build": "npm run build --workspace=client",
-    "start": "npm run start --workspace=server"
+    "start": "npm run start --workspace=server",
+    "db:init": "npm run db:init --workspace=server"
   },
   "devDependencies": {
     "concurrently": "8.2.2"

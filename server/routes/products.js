@@ -18,11 +18,14 @@ router.get("/", async (req, res) => {
   const validOrders = ["asc", "desc"];
   const safeSort    = validSorts.includes(sort)  ? sort  : "created_at";
   const safeOrder   = validOrders.includes(order) ? order : "desc";
-  const offset      = (Math.max(1, parseInt(page)) - 1) * Math.min(50, parseInt(limit));
-  const safeLimit   = Math.min(50, parseInt(limit) || 12);
+  const safePage    = Math.max(1, parseInt(page, 10) || 1);
+  const safeLimit   = Math.min(50, Math.max(1, parseInt(limit, 10) || 12));
+  const offset      = (safePage - 1) * safeLimit;
 
   const conditions = [];
   const params     = [];
+  // This application only publishes car listings.
+  conditions.push("category = 'Cars'");
 
   if (category) {
     params.push(category);
@@ -32,12 +35,16 @@ router.get("/", async (req, res) => {
     params.push(`%${search}%`);
     conditions.push(`(name ILIKE $${params.length} OR description ILIKE $${params.length})`);
   }
-  if (minPrice) {
-    params.push(parseFloat(minPrice));
+
+  const min = parseFloat(minPrice);
+  if (Number.isFinite(min)) {
+    params.push(min);
     conditions.push(`price >= $${params.length}`);
   }
-  if (maxPrice) {
-    params.push(parseFloat(maxPrice));
+
+  const max = parseFloat(maxPrice);
+  if (Number.isFinite(max)) {
+    params.push(max);
     conditions.push(`price <= $${params.length}`);
   }
 
@@ -59,10 +66,11 @@ router.get("/", async (req, res) => {
     );
 
     res.json({
-      products: rows,
+      products: rows.map((car) => ({ ...car, whatsapp_number: process.env.SELLER_WHATSAPP || "" })),
       total,
-      page: parseInt(page),
+      page: safePage,
       pages: Math.ceil(total / safeLimit),
+      whatsappNumber: process.env.SELLER_WHATSAPP || "",
     });
   } catch (err) {
     console.error(err);
@@ -91,7 +99,7 @@ router.get("/:slug", async (req, res) => {
       [req.params.slug]
     );
     if (!rows.length) return res.status(404).json({ error: "Product not found" });
-    res.json({ product: rows[0] });
+    res.json({ product: { ...rows[0], whatsapp_number: process.env.SELLER_WHATSAPP || "" } });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to fetch product" });

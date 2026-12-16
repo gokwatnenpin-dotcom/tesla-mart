@@ -1,11 +1,13 @@
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { cartAPI } from "../services/api";
 import { useAuth } from "./AuthContext";
+import { useToast } from "./ToastContext";
 
 const CartContext = createContext(null);
 
 export function CartProvider({ children }) {
   const { isAuthenticated } = useAuth();
+  const { addToast } = useToast();
   const [items,   setItems]   = useState([]);
   const [open,    setOpen]    = useState(false);
   const [loading, setLoading] = useState(false);
@@ -32,18 +34,30 @@ export function CartProvider({ children }) {
   }
 
   async function updateQuantity(itemId, quantity) {
-    const { data } = await cartAPI.update(itemId, quantity);
-    setItems(data.items);
+    try {
+      const { data } = await cartAPI.update(itemId, quantity);
+      setItems(data.items);
+    } catch (err) {
+      addToast(err?.response?.data?.error || "Failed to update cart", "error");
+    }
   }
 
   async function removeItem(itemId) {
-    const { data } = await cartAPI.remove(itemId);
-    setItems(data.items);
+    try {
+      const { data } = await cartAPI.remove(itemId);
+      setItems(data.items);
+    } catch (err) {
+      addToast(err?.response?.data?.error || "Failed to remove item", "error");
+    }
   }
 
   async function clearCart() {
-    const { data } = await cartAPI.clear();
-    setItems(data.items);
+    try {
+      const { data } = await cartAPI.clear();
+      setItems(data.items);
+    } catch (err) {
+      addToast(err?.response?.data?.error || "Failed to clear cart", "error");
+    }
   }
 
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);

@@ -1,9 +1,18 @@
 // TeslaMart API client
 import axios from "axios";
 
+function resolveBaseURL() {
+  const configured = import.meta.env.VITE_API_URL?.trim();
+  if (!configured) return "/api";
+
+  const clean = configured.replace(/\/+$/, "");
+  return /\/api$/i.test(clean) ? clean : `${clean}/api`;
+}
+
 const api = axios.create({
-  baseURL: "/api",
+  baseURL: resolveBaseURL(),
   withCredentials: false,
+  timeout: 15000,
 });
 
 // Attach JWT token to every request if present
@@ -12,6 +21,18 @@ api.interceptors.request.use((config) => {
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
+
+// Drop invalid/expired sessions so the app falls back to the signed-out state
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem("tm_token");
+      window.dispatchEvent(new Event("tm:unauthorized"));
+    }
+    return Promise.reject(error);
+  }
+);
 
 // ─── Auth ─────────────────────────────────────────────
 export const authAPI = {
@@ -41,6 +62,14 @@ export const ordersAPI = {
   place: (data)  => api.post("/orders", data),
   list:  ()      => api.get("/orders"),
   get:   (id)    => api.get(`/orders/${id}`),
+};
+
+export const adminAPI = {
+  login: (credentials) => api.post("/admin/login", credentials),
+  cars: () => api.get("/admin/cars"),
+  createCar: (car) => api.post("/admin/cars", car),
+  updateCar: (id, car) => api.put(`/admin/cars/${id}`, car),
+  deleteCar: (id) => api.delete(`/admin/cars/${id}`),
 };
 
 export default api;

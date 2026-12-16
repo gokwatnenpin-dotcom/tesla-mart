@@ -12,11 +12,20 @@ async function getOrCreateCart(userId) {
     [userId]
   );
   if (!rows.length) {
-    const res = await pool.query(
-      "INSERT INTO carts (user_id) VALUES ($1) RETURNING id",
+    const created = await pool.query(
+      `INSERT INTO carts (user_id) VALUES ($1)
+       ON CONFLICT (user_id) DO NOTHING
+       RETURNING id`,
       [userId]
     );
-    rows = res.rows;
+    if (created.rows.length) return created.rows[0].id;
+
+    // Another request created the cart first.
+    const again = await pool.query(
+      "SELECT id FROM carts WHERE user_id = $1",
+      [userId]
+    );
+    rows = again.rows;
   }
   return rows[0].id;
 }
@@ -59,10 +68,12 @@ router.get("/", async (req, res) => {
 
 // POST /api/cart  { productId, quantity }
 router.post("/", async (req, res) => {
-  const { productId, quantity = 1 } = req.body;
+  const { productId } = req.body;
+  const quantity = parseInt(req.body.quantity ?? 1, 10);
 
   if (!productId) return res.status(400).json({ error: "productId is required" });
-  if (quantity < 1) return res.status(400).json({ error: "Quantity must be at least 1" });
+  if (!Number.isInteger(quantity) || quantity < 1)
+    return res.status(400).json({ error: "Quantity must be at least 1" });
 
   try {
     // Verify product exists and has stock
@@ -71,17 +82,24 @@ router.post("/", async (req, res) => {
       [productId]
     );
     if (!prodCheck.rows.length) return res.status(404).json({ error: "Product not found" });
-    if (prodCheck.rows[0].stock < quantity)
-      return res.status(400).json({ error: "Not enough stock" });
 
     const cartId = await getOrCreateCart(req.user.id);
+
+    const existing = await pool.query(
+      "SELECT quantity FROM cart_items WHERE cart_id = $1 AND product_id = $2",
+      [cartId, productId]
+    );
+    const currentQuantity = existing.rows[0]?.quantity || 0;
+
+    if (currentQuantity + quantity > prodCheck.rows[0].stock)
+      return res.status(400).json({ error: "Not enough stock" });
 
     await pool.query(
       `INSERT INTO cart_items (cart_id, product_id, quantity)
        VALUES ($1, $2, $3)
        ON CONFLICT (cart_id, product_id)
        DO UPDATE SET quantity = cart_items.quantity + EXCLUDED.quantity`,
-      [cartId, productId, parseInt(quantity)]
+      [cartId, productId, quantity]
     );
 
     const items = await fetchCart(cartId);
@@ -94,23 +112,33 @@ router.post("/", async (req, res) => {
 
 // PUT /api/cart/:itemId  { quantity }
 router.put("/:itemId", async (req, res) => {
-  const { quantity } = req.body;
+  const quantity = parseInt(req.body.quantity, 10);
 
-  if (!quantity || quantity < 1)
+  if (!Number.isInteger(quantity) || quantity < 1)
     return res.status(400).json({ error: "Quantity must be at least 1" });
 
   try {
     const cartId = await getOrCreateCart(req.user.id);
 
-    const result = await pool.query(
-      `UPDATE cart_items SET quantity = $1
-       WHERE id = $2 AND cart_id = $3
-       RETURNING id`,
-      [parseInt(quantity), req.params.itemId, cartId]
+    const itemRes = await pool.query(
+      `SELECT p.stock
+       FROM cart_items ci
+       JOIN products p ON p.id = ci.product_id
+       WHERE ci.id = $1 AND ci.cart_id = $2`,
+      [req.params.itemId, cartId]
     );
 
-    if (!result.rows.length)
+    if (!itemRes.rows.length)
       return res.status(404).json({ error: "Cart item not found" });
+
+    if (quantity > itemRes.rows[0].stock)
+      return res.status(400).json({ error: "Not enough stock" });
+
+    await pool.query(
+      `UPDATE cart_items SET quantity = $1
+       WHERE id = $2 AND cart_id = $3`,
+      [quantity, req.params.itemId, cartId]
+    );
 
     const items = await fetchCart(cartId);
     res.json({ items });

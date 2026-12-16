@@ -4,14 +4,37 @@ const requireAuth = require("../middleware/auth");
 
 router.use(requireAuth);
 
+const VALID_PAYMENT_METHODS = ["card", "paypal", "crypto", "gift_card"];
+
 // POST /api/orders  — place an order from the current cart
 router.post("/", async (req, res) => {
-  const { address, paymentMethod = "card" } = req.body;
+  const { address } = req.body;
+  const giftCardCode = typeof req.body.giftCardCode === "string"
+    ? req.body.giftCardCode.trim().toUpperCase().slice(0, 80)
+    : null;
+  const paymentMethod = VALID_PAYMENT_METHODS.includes(req.body.paymentMethod)
+    ? req.body.paymentMethod
+    : "card";
 
-  if (!address || !address.fullName || !address.line1 || !address.city || !address.zip)
+  if (
+    !address ||
+    typeof address !== "object" ||
+    !address.fullName ||
+    !address.line1 ||
+    !address.city ||
+    !address.zip
+  ) {
     return res.status(400).json({ error: "Full shipping address is required" });
+  }
+  if (paymentMethod === "gift_card" && !giftCardCode) {
+    return res.status(400).json({ error: "Gift card code is required" });
+  }
 
-  const client = await pool.connect();
+  const client = await pool.connect().catch(() => null);
+  if (!client) {
+    return res.status(503).json({ error: "Database unavailable" });
+  }
+
   try {
     await client.query("BEGIN");
 
@@ -20,8 +43,10 @@ router.post("/", async (req, res) => {
       "SELECT id FROM carts WHERE user_id = $1",
       [req.user.id]
     );
-    if (!cartRes.rows.length)
+    if (!cartRes.rows.length) {
+      await client.query("ROLLBACK");
       return res.status(400).json({ error: "Cart not found" });
+    }
 
     const cartId = cartRes.rows[0].id;
 
@@ -29,14 +54,17 @@ router.post("/", async (req, res) => {
       `SELECT ci.quantity, p.id AS product_id, p.name, p.image, p.price, p.stock
        FROM cart_items ci
        JOIN products p ON p.id = ci.product_id
-       WHERE ci.cart_id = $1`,
+       WHERE ci.cart_id = $1
+       ORDER BY ci.added_at`,
       [cartId]
     );
 
-    if (!items.length)
+    if (!items.length) {
+      await client.query("ROLLBACK");
       return res.status(400).json({ error: "Cart is empty" });
+    }
 
-    // Check stock
+    // Check stock before writing anything
     for (const item of items) {
       if (item.stock < item.quantity) {
         await client.query("ROLLBACK");
@@ -47,7 +75,9 @@ router.post("/", async (req, res) => {
     }
 
     // Calculate totals
-    const subtotal = items.reduce((sum, i) => sum + parseFloat(i.price) * i.quantity, 0);
+    const subtotal = parseFloat(
+      items.reduce((sum, i) => sum + parseFloat(i.price) * i.quantity, 0).toFixed(2)
+    );
     const shipping = subtotal >= 100 ? 0 : 9.99;
     const tax      = parseFloat((subtotal * 0.08).toFixed(2));
     const total    = parseFloat((subtotal + shipping + tax).toFixed(2));
@@ -55,42 +85,69 @@ router.post("/", async (req, res) => {
 
     // Create order
     const orderRes = await client.query(
-      `INSERT INTO orders (user_id, subtotal, shipping, tax, total, status, address, payment_method, estimated_delivery)
-       VALUES ($1,$2,$3,$4,$5,'confirmed',$6,$7,$8)
+      `INSERT INTO orders (user_id, subtotal, shipping, tax, total, status, address, payment_method, gift_card_code, estimated_delivery)
+       VALUES ($1,$2,$3,$4,$5,'confirmed',$6,$7,$8,$9)
        RETURNING *`,
-      [req.user.id, subtotal, shipping, tax, total, JSON.stringify(address), paymentMethod, estimatedDelivery]
+      [
+        req.user.id,
+        subtotal,
+        shipping,
+        tax,
+        total,
+        address,
+        paymentMethod,
+        giftCardCode,
+        estimatedDelivery,
+      ]
     );
     const order = orderRes.rows[0];
 
-    // Insert order items + decrement stock
+    // Insert order items + decrement stock atomically
     for (const item of items) {
+      const stockUpdate = await client.query(
+        "UPDATE products SET stock = stock - $1 WHERE id = $2 AND stock >= $1 RETURNING stock",
+        [item.quantity, item.product_id]
+      );
+
+      if (!stockUpdate.rows.length) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          error: `"${item.name}" is no longer available in the requested quantity`,
+        });
+      }
+
       await client.query(
         `INSERT INTO order_items (order_id, product_id, name, image, price, quantity, subtotal)
          VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-        [order.id, item.product_id, item.name, item.image, item.price, item.quantity,
-         parseFloat((item.price * item.quantity).toFixed(2))]
-      );
-
-      await client.query(
-        "UPDATE products SET stock = stock - $1 WHERE id = $2",
-        [item.quantity, item.product_id]
+        [
+          order.id,
+          item.product_id,
+          item.name,
+          item.image,
+          item.price,
+          item.quantity,
+          parseFloat((item.price * item.quantity).toFixed(2)),
+        ]
       );
     }
 
     // Clear cart
     await client.query("DELETE FROM cart_items WHERE cart_id = $1", [cartId]);
 
-    await client.query("COMMIT");
-
-    // Return order with items
-    const { rows: orderItems } = await pool.query(
+    const { rows: orderItems } = await client.query(
       "SELECT * FROM order_items WHERE order_id = $1",
       [order.id]
     );
 
+    await client.query("COMMIT");
+
     res.status(201).json({ order: { ...order, items: orderItems } });
   } catch (err) {
-    await client.query("ROLLBACK");
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Ignore rollback errors when the transaction has already ended.
+    }
     console.error(err);
     res.status(500).json({ error: "Failed to place order" });
   } finally {

@@ -18,6 +18,15 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
+  // Clear client state whenever the API rejects the current token
+  useEffect(() => {
+    function handleUnauthorized() {
+      setUser(null);
+    }
+    window.addEventListener("tm:unauthorized", handleUnauthorized);
+    return () => window.removeEventListener("tm:unauthorized", handleUnauthorized);
+  }, []);
+
   async function login(email, password) {
     const { data } = await authAPI.login({ email, password });
     localStorage.setItem("tm_token", data.token);
