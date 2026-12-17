@@ -13,6 +13,28 @@ export default function Admin() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [uploading, setUploading] = useState(false);
+
+  async function uploadImages(files, asMainImage = false) {
+    if (!files.length) return;
+    setUploading(true); setError(""); setNotice("");
+    try {
+      const { data: sig } = await adminAPI.cloudinarySignature();
+      const urls = await Promise.all(files.map(async (file) => {
+        const body = new FormData();
+        body.append("file", file); body.append("api_key", sig.apiKey); body.append("timestamp", sig.timestamp);
+        body.append("folder", sig.folder); body.append("signature", sig.signature);
+        const response = await fetch(`https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`, { method: "POST", body });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error?.message || "Cloudinary upload failed");
+        return result.secure_url;
+      }));
+      if (asMainImage) setForm((current) => ({ ...current, image: urls[0] }));
+      else setForm((current) => ({ ...current, galleryText: [current.galleryText, ...urls].filter(Boolean).join(", ") }));
+      setNotice(`${urls.length} image${urls.length === 1 ? "" : "s"} uploaded.`);
+    } catch (err) { setError(err.response?.data?.error || err.message || "Image upload failed"); }
+    finally { setUploading(false); }
+  }
 
   async function loadCars() {
     const { data } = await adminAPI.cars();
@@ -53,7 +75,7 @@ export default function Admin() {
   if (user?.role !== "admin") return <main style={s.loginPage}><form onSubmit={submitLogin} style={s.loginCard}><p style={s.kicker}>DEALER PORTAL</p><h1 style={s.heading}>Sign in to manage cars</h1><p style={s.muted}>Use the admin email and password configured on the server.</p>{error && <p style={s.error}>{error}</p>}<label style={s.label}>Email<input autoComplete="username" type="email" required style={s.input} value={credentials.email} onChange={(e) => setCredentials({ ...credentials, email: e.target.value })} /></label><label style={s.label}>Password<input autoComplete="current-password" type="password" required style={s.input} value={credentials.password} onChange={(e) => setCredentials({ ...credentials, password: e.target.value })} /></label><button style={s.primary} disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button></form></main>;
 
   return <main style={s.page}><div style={s.top}><div><p style={s.kicker}>DEALER PORTAL</p><h1 style={s.heading}>Car inventory</h1><p style={s.muted}>Add and manage the vehicles shown to buyers.</p></div><button style={s.secondary} onClick={() => { logout(); setCars([]); }}>Sign out</button></div>
-    <section style={s.panel}><h2 style={s.subhead}>{editing ? "Edit listing" : "Add a car"}</h2><form onSubmit={saveCar} style={s.formGrid}>{field("make", "Make / manufacturer")}{field("model", "Model")}{field("year", "Year", "number")}{field("company", "Selling company")}{field("price", "Price", "number")}{field("currency", "Currency code")}<div style={{ gridColumn: "1 / -1" }}>{field("image", "Main photo URL", "url")}</div><div style={{ gridColumn: "1 / -1" }}>{field("galleryText", "More photo URLs (comma separated)", "text", false)}</div><label style={{ ...s.label, gridColumn: "1 / -1" }}>Description<textarea rows="3" style={s.input} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label><label style={{ ...s.label, gridColumn: "1 / -1" }}>Specifications (JSON object)<textarea rows="4" style={s.input} placeholder={'{"Mileage": "32,000 km", "Transmission": "Automatic"}'} value={form.specsText} onChange={(e) => setForm({ ...form, specsText: e.target.value })} /></label><div style={{ gridColumn: "1 / -1", display: "flex", gap: 10 }}><button style={s.primary} disabled={busy}>{busy ? "Saving…" : editing ? "Save changes" : "Publish car"}</button>{editing && <button type="button" style={s.secondary} onClick={() => { setEditing(null); setForm(emptyCar); }}>Cancel</button>}</div></form>{error && <p style={s.error}>{error}</p>}{notice && <p style={s.notice}>{notice}</p>}</section>
+    <section style={s.panel}><h2 style={s.subhead}>{editing ? "Edit listing" : "Add a car"}</h2><form onSubmit={saveCar} style={s.formGrid}>{field("make", "Make / manufacturer")}{field("model", "Model")}{field("year", "Year", "number")}{field("company", "Selling company")}{field("price", "Price", "number")}{field("currency", "Currency code")}<div style={{ gridColumn: "1 / -1" }}><label style={s.label}>Main car photo (upload from your device)<input style={s.input} type="file" accept="image/*" required={!form.image} disabled={uploading} onChange={(e) => uploadImages(Array.from(e.target.files || []), true)} /></label>{form.image && <img src={form.image} alt="Main car preview" style={{ width: 180, height: 110, objectFit: "cover", borderRadius: 8, marginTop: 10 }} />}</div><div style={{ gridColumn: "1 / -1" }}><label style={s.label}>Additional photos (select from your device)<input style={s.input} type="file" accept="image/*" multiple disabled={uploading} onChange={(e) => uploadImages(Array.from(e.target.files || []))} /></label><textarea rows="2" readOnly aria-label="Uploaded gallery image URLs" style={s.input} value={form.galleryText} placeholder="Uploaded photo links will appear here" /></div><label style={{ ...s.label, gridColumn: "1 / -1" }}>Description<textarea rows="3" style={s.input} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label><label style={{ ...s.label, gridColumn: "1 / -1" }}>Specifications (JSON object)<textarea rows="4" style={s.input} placeholder={'{"Mileage": "32,000 km", "Transmission": "Automatic"}'} value={form.specsText} onChange={(e) => setForm({ ...form, specsText: e.target.value })} /></label><div style={{ gridColumn: "1 / -1", display: "flex", gap: 10 }}><button style={s.primary} disabled={busy || uploading}>{uploading ? "Uploading images…" : busy ? "Saving…" : editing ? "Save changes" : "Publish car"}</button>{editing && <button type="button" style={s.secondary} onClick={() => { setEditing(null); setForm(emptyCar); }}>Cancel</button>}</div></form>{error && <p style={s.error}>{error}</p>}{notice && <p style={s.notice}>{notice}</p>}</section>
     <section style={{ ...s.panel, marginTop: 22 }}><div style={s.inventoryHead}><h2 style={s.subhead}>Published cars</h2><span style={s.muted}>{cars.length} listing{cars.length === 1 ? "" : "s"}</span></div>{cars.length ? <div style={s.list}>{cars.map((car) => <article key={car.id} style={s.row}><img src={car.image} alt="" style={s.thumb} /><div style={{ flex: 1 }}><strong>{car.year} {car.make} {car.model}</strong><p style={s.muted}>{car.company} · {car.currency} {Number(car.price).toLocaleString()}</p></div><button style={s.secondary} onClick={() => editCar(car)}>Edit</button><button style={s.danger} onClick={() => removeCar(car)}>Remove</button></article>)}</div> : <p style={s.muted}>No cars listed yet. Add your first real vehicle above.</p>}</section>
   </main>;
 }

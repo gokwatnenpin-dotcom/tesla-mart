@@ -35,6 +35,15 @@ router.get("/cars", async (_req, res) => {
   }
 });
 
+router.post("/cloudinary/signature", (req, res) => {
+  const { CLOUDINARY_CLOUD_NAME: cloudName, CLOUDINARY_API_KEY: apiKey, CLOUDINARY_API_SECRET: secret } = process.env;
+  if (!cloudName || !apiKey || !secret) return res.status(503).json({ error: "Cloudinary is not configured on the server" });
+  const timestamp = Math.floor(Date.now() / 1000);
+  const folder = "motormarket/cars";
+  const signature = crypto.createHash("sha1").update(`folder=${folder}&timestamp=${timestamp}${secret}`).digest("hex");
+  res.json({ cloudName, apiKey, timestamp, folder, signature });
+});
+
 router.post("/cars", async (req, res) => {
   const car = normalizeCar(req.body);
   if (car.error) return res.status(400).json({ error: car.error });

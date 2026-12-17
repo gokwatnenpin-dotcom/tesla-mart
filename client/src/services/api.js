@@ -70,6 +70,7 @@ export const adminAPI = {
   createCar: (car) => api.post("/admin/cars", car),
   updateCar: (id, car) => api.put(`/admin/cars/${id}`, car),
   deleteCar: (id) => api.delete(`/admin/cars/${id}`),
+  cloudinarySignature: () => api.post("/admin/cloudinary/signature"),
 };
 
 export default api;
