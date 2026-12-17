@@ -6,7 +6,7 @@ export function carPrice(car) {
 
 export function whatsappLink(car) {
   const phone = String(car.whatsapp_number || "").replace(/\D/g, "");
-  const message = `Hello, I'm interested in the ${car.year} ${car.make} ${car.model} listed for ${carPrice(car)}.`;
+  const message = `Hi, I would like to make an enquiry about the ${car.year} ${car.make} ${car.model}. Is it still available?`;
   return phone ? `https://wa.me/${phone}?text=${encodeURIComponent(message)}` : "";
 }
 

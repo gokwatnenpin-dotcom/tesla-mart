@@ -10,8 +10,6 @@ const initDb = require("./db/init");
 
 const authRoutes = require("./routes/auth");
 const productRoutes = require("./routes/products");
-const cartRoutes = require("./routes/cart");
-const orderRoutes = require("./routes/orders");
 const adminRoutes = require("./routes/admin");
 
 const app = express();
@@ -68,8 +66,6 @@ app.use((req, _res, next) => {
 // ─── Routes ──────────────────────────────────────────────
 app.use("/api/auth", authRoutes);
 app.use("/api/products", productRoutes);
-app.use("/api/cart", cartRoutes);
-app.use("/api/orders", orderRoutes);
 app.use("/api/admin", adminRoutes);
 
 // ─── Health check ─────────────────────────────────────────
