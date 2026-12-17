@@ -7,6 +7,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "build": "node --check index.js && node --check routes/admin.js && node --check routes/products.js && node --check routes/auth.js && node --check db/init.js",
     "dev": "nodemon index.js",
     "start": "node index.js",
     "db:init": "node db/init.js"
