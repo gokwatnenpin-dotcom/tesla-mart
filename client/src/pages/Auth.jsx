@@ -173,7 +173,7 @@ function AuthLayout({ title, subtitle, children }) {
       <div style={styles.card}>
         {/* Logo */}
         <Link to="/" style={styles.logo}>
-          <Icons.Logo size={22} style={{ color: "#ffffff" }} /> Tesla Mart
+          <img src="/tesla-mark.svg" alt="" width="22" height="22" /> Tesla Mart
         </Link>
 
         <div style={styles.header}>
