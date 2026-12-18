@@ -33,7 +33,7 @@ CREATE TABLE products (
   model          VARCHAR(120)   NOT NULL DEFAULT '',
   year           INT,
   company        VARCHAR(160)   NOT NULL DEFAULT '',
-  currency       VARCHAR(3)     NOT NULL DEFAULT 'NGN',
+  currency       VARCHAR(3)     NOT NULL DEFAULT 'USD',
   slug           VARCHAR(200)   NOT NULL UNIQUE,
   category       VARCHAR(50)    NOT NULL,
   price          NUMERIC(12,2)  NOT NULL,

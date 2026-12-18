@@ -52,8 +52,8 @@ router.post("/cars", async (req, res) => {
   try {
     const { rows } = await pool.query(
       `INSERT INTO products (name, make, model, year, company, currency, slug, category, price, image, gallery, description, specs, features, stock)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,'Cars',$8,$9,$10,$11,$12,'{}',1) RETURNING *`,
-      [name, make, model, year, company, currency, slug, price, image, gallery, description, specs]
+       VALUES ($1,$2,$3,$4,$5,'USD',$6,'Cars',$7,$8,$9,$10,$11,'{}',1) RETURNING *`,
+      [name, make, model, year, company, slug, price, image, gallery, description, specs]
     );
     res.status(201).json({ car: rows[0] });
   } catch (err) {
@@ -68,9 +68,9 @@ router.put("/cars/:id", async (req, res) => {
   const { name, make, model, year, company, price, currency, image, gallery, description, specs } = car;
   try {
     const { rows } = await pool.query(
-      `UPDATE products SET name=$1, make=$2, model=$3, year=$4, company=$5, currency=$6, price=$7, image=$8,
-       gallery=$9, description=$10, specs=$11 WHERE id=$12 RETURNING *`,
-      [name, make, model, year, company, currency, price, image, gallery, description, specs, req.params.id]
+      `UPDATE products SET name=$1, make=$2, model=$3, year=$4, company=$5, currency='USD', price=$6, image=$7,
+       gallery=$8, description=$9, specs=$10 WHERE id=$11 RETURNING *`,
+      [name, make, model, year, company, price, image, gallery, description, specs, req.params.id]
     );
     if (!rows.length) return res.status(404).json({ error: "Car not found" });
     res.json({ car: rows[0] });
@@ -103,7 +103,7 @@ function normalizeCar(body = {}) {
   }
   const gallery = Array.isArray(body.gallery) ? body.gallery.map(String).map((v) => v.trim()).filter(Boolean).slice(0, 12) : [];
   const specs = body.specs && typeof body.specs === "object" && !Array.isArray(body.specs) ? body.specs : {};
-  return { name: `${year} ${make} ${model}`, make, model, year, company, price, currency: String(body.currency || "NGN").toUpperCase().slice(0, 3), image, gallery, description: String(body.description || "").trim(), specs };
+  return { name: `${year} ${make} ${model}`, make, model, year, company, price, currency: "USD", image, gallery, description: String(body.description || "").trim(), specs };
 }
 
 function slugify(value) {
