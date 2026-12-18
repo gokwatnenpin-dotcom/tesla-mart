@@ -1,3 +1,3 @@
-# TeslaMart Server
+# Tesla Mart Server
 
-Express API backing the TeslaMart storefront.
+Express API backing the Tesla Mart storefront.

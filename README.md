@@ -1,4 +1,4 @@
-# TeslaMart
+# Tesla Mart
 
 Full-stack Tesla-inspired e-commerce demo. Not affiliated with Tesla, Inc.
 

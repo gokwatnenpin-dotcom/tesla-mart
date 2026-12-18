@@ -12,7 +12,7 @@ export default function Terms() {
       <div style={styles.intro}>
         <p>
           These Terms &amp; Conditions (“Terms”, “Agreement”) govern your access to and use of
-          TeslaMart, including this website, its storefront, application programming interfaces,
+          Tesla Mart, including this website, its storefront, application programming interfaces,
           content, features, and any related services (collectively, the “Website”). The Website is
           operated as a demonstration and educational e-commerce project. By accessing, browsing,
           registering for an account, placing an order, or otherwise using the Website, you agree to
@@ -36,11 +36,11 @@ export default function Terms() {
         </p>
       </Section>
 
-      <Section title="2. About TeslaMart">
+      <Section title="2. About Tesla Mart">
         <p>
-          TeslaMart is a demonstration storefront created for learning, portfolio, and software
+          Tesla Mart is a demonstration storefront created for learning, portfolio, and software
           development purposes. It is not an official Tesla, Inc. website, store, dealership, or
-          service center. TeslaMart is not affiliated with, endorsed by, sponsored by, or otherwise
+          service center. Tesla Mart is not affiliated with, endorsed by, sponsored by, or otherwise
           connected to Tesla, Inc. or any of its subsidiaries or affiliates. Any product names,
           trademarks, logos, and brand references are the property of their respective owners and
           are used only for identification and illustrative purposes.
@@ -320,7 +320,7 @@ export default function Terms() {
 
       <div style={styles.footerNote}>
         <p>
-          By continuing to use TeslaMart, you acknowledge that you have read, understood, and agreed
+          By continuing to use Tesla Mart, you acknowledge that you have read, understood, and agreed
           to these Terms &amp; Conditions, including the limitation of liability and the section
           stating that the developers are not responsible for anything that happens within the
           Website.

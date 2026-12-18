@@ -100,7 +100,7 @@ async function start() {
     }
 
     server = app.listen(PORT, () => {
-      console.log(`TeslaMart API running on port ${PORT}`);
+      console.log(`Tesla Mart API running on port ${PORT}`);
     });
   } catch (err) {
     console.error("Failed to start server:", err);

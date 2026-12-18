@@ -39,7 +39,7 @@ router.post("/cloudinary/signature", (req, res) => {
   const { CLOUDINARY_CLOUD_NAME: cloudName, CLOUDINARY_API_KEY: apiKey, CLOUDINARY_API_SECRET: secret } = process.env;
   if (!cloudName || !apiKey || !secret) return res.status(503).json({ error: "Cloudinary is not configured on the server" });
   const timestamp = Math.floor(Date.now() / 1000);
-  const folder = "motormarket/cars";
+  const folder = "tesla-mart/cars";
   const signature = crypto.createHash("sha1").update(`folder=${folder}&timestamp=${timestamp}${secret}`).digest("hex");
   res.json({ cloudName, apiKey, timestamp, folder, signature });
 });

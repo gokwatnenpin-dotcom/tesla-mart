@@ -1,4 +1,4 @@
-// ─── Shared SVG icon library for TeslaMart ───────────────
+// ─── Shared SVG icon library for Tesla Mart ───────────────
 // Usage: <Icons.Cart size={22} />
 
 const defaultSize = 20;

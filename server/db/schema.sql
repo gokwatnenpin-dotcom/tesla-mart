@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════════════════
---  TeslaMart — PostgreSQL Schema
+--  Tesla Mart — PostgreSQL Schema
 --  Run: psql -d teslamart -f schema.sql
 -- ═══════════════════════════════════════════════════════
 

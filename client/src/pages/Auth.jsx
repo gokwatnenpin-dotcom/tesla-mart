@@ -47,7 +47,7 @@ export function Login() {
   }
 
   return (
-    <AuthLayout title="Sign in to TeslaMart" subtitle="Don't have an account?">
+    <AuthLayout title="Sign in to Tesla Mart" subtitle="Don't have an account?">
       <Link to="/register" style={styles.switchLink}>Create one →</Link>
       <form onSubmit={handleSubmit} style={styles.form} noValidate>
         <div className="form-group">
@@ -173,7 +173,7 @@ function AuthLayout({ title, subtitle, children }) {
       <div style={styles.card}>
         {/* Logo */}
         <Link to="/" style={styles.logo}>
-          <Icons.Logo size={22} style={{ color: "#ffffff" }} /> TeslaMart
+          <Icons.Logo size={22} style={{ color: "#ffffff" }} /> Tesla Mart
         </Link>
 
         <div style={styles.header}>

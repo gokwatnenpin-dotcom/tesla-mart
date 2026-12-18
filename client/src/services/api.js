@@ -1,4 +1,4 @@
-// TeslaMart API client
+// Tesla Mart API client
 import axios from "axios";
 
 function resolveBaseURL() {
